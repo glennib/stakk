@@ -20,6 +20,7 @@ use http::header::ACCEPT;
 use http::header::AUTHORIZATION;
 use http::header::CONTENT_TYPE;
 use serde::de::DeserializeOwned;
+use tokio::sync::Mutex;
 
 use self::transport::ReqwestTransport;
 use self::transport::Transport;
@@ -44,6 +45,7 @@ const PAGE_LIMIT: usize = 50;
 /// Forgejo implementation of the `Forge` trait.
 pub struct ForgejoForge<T: Transport> {
     transport: T,
+    writes: Mutex<()>,
     /// API root without a trailing slash, e.g. `http://localhost:3000/api/v1`.
     api_base: String,
     token: String,
@@ -88,6 +90,7 @@ impl<T: Transport> ForgejoForge<T> {
     ) -> Self {
         Self {
             transport,
+            writes: Mutex::new(()),
             api_base: api_base_uri.trim_end_matches('/').to_string(),
             token: token.to_string(),
             owner,
@@ -141,14 +144,20 @@ impl<T: Transport> ForgejoForge<T> {
         payload: Option<&serde_json::Value>,
     ) -> Result<String, ForgeError> {
         let request = self.build_request(method, route, payload)?;
-        let response = self
-            .transport
-            .send(request)
-            .await
-            .map_err(|e| ForgeError::Api {
-                message: format!("Forgejo request failed: {e}"),
-                source: Box::new(e),
-            })?;
+        let response = {
+            // A write can update cross-references on other PRs. Keep it
+            // serialized through receipt of the full response.
+            let _write_guard = if request.method().is_safe() {
+                None
+            } else {
+                Some(self.writes.lock().await)
+            };
+            self.transport.send(request).await
+        }
+        .map_err(|e| ForgeError::Api {
+            message: format!("Forgejo request failed: {e}"),
+            source: Box::new(e),
+        })?;
         let (parts, body) = response.into_parts();
         if !parts.status.is_success() {
             return Err(map_forgejo_error(parts.status, &body));
@@ -384,7 +393,13 @@ fn error_message(status: StatusCode, body: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::sync::Mutex as StdMutex;
+    use std::task::Poll;
 
+    use tokio::sync::Notify;
+
+    use super::transport::TransportError;
     use super::transport::testing::FailingTransport;
     use super::transport::testing::MockTransport;
     use super::transport::testing::response;
@@ -406,6 +421,87 @@ mod tests {
             "probe".into(),
             API_BASE,
         )
+    }
+
+    struct PausedWriteTransport {
+        release: Notify,
+        fail_first: bool,
+        requests: StdMutex<Vec<(Method, String)>>,
+    }
+
+    impl Transport for PausedWriteTransport {
+        async fn send(
+            &self,
+            request: http::Request<String>,
+        ) -> Result<http::Response<String>, TransportError> {
+            let path = request.uri().path();
+            self.requests
+                .lock()
+                .unwrap()
+                .push((request.method().clone(), path.to_string()));
+            if request.method() == Method::PATCH && path.ends_with("/pulls/1") {
+                self.release.notified().await;
+                if self.fail_first {
+                    return Err(TransportError::new(std::io::Error::other("write failed")));
+                }
+            }
+            Ok(response(200, "[]"))
+        }
+    }
+
+    #[tokio::test]
+    async fn writes_wait_for_the_previous_write_while_reads_proceed() {
+        for fail_first in [false, true] {
+            let forge = ForgejoForge::with_transport(
+                PausedWriteTransport {
+                    release: Notify::new(),
+                    fail_first,
+                    requests: StdMutex::new(Vec::new()),
+                },
+                TOKEN,
+                "stakk".into(),
+                "probe".into(),
+                API_BASE,
+            );
+            let mut first = pin!(forge.update_pr_body(1, "first body"));
+            let mut second = pin!(forge.update_pr_body(2, "second body"));
+            let mut read = pin!(forge.list_comments(2));
+
+            assert!(futures::poll!(&mut first).is_pending());
+            assert!(futures::poll!(&mut second).is_pending());
+            assert!(
+                matches!(futures::poll!(&mut read), Poll::Ready(Ok(comments)) if comments.is_empty())
+            );
+            let mut expected = vec![
+                (
+                    Method::PATCH,
+                    "/api/v1/repos/stakk/probe/pulls/1".to_string(),
+                ),
+                (
+                    Method::GET,
+                    "/api/v1/repos/stakk/probe/issues/2/comments".to_string(),
+                ),
+            ];
+            assert_eq!(*forge.transport.requests.lock().unwrap(), expected);
+
+            forge.transport.release.notify_one();
+            let Poll::Ready(result) = futures::poll!(&mut first) else {
+                panic!("released write should finish");
+            };
+            if fail_first {
+                assert!(
+                    matches!(result, Err(ForgeError::Api { message, .. }) if message.contains("write failed"))
+                );
+            } else {
+                result.unwrap();
+            }
+            assert!(matches!(futures::poll!(&mut second), Poll::Ready(Ok(()))));
+            expected.push((
+                Method::PATCH,
+                "/api/v1/repos/stakk/probe/pulls/2".to_string(),
+            ));
+            assert_eq!(*forge.transport.requests.lock().unwrap(), expected);
+        }
     }
 
     /// What a test asserts about one recorded request.
