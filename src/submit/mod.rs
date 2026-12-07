@@ -1287,9 +1287,12 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
                         let desired_body = effective_body(bp).unwrap_or_default();
                         // A deferred body sync can retry cleanup from an
                         // earlier migration that installed the fence but
-                        // failed to delete the old stack comment.
-                        let check_old_comment = find_stack_in_body(remote_body).is_none()
-                            || (bp.needs_body_sync && find_stack_in_body(&desired_body).is_none());
+                        // failed to delete the old stack comment. A PR
+                        // created in this run cannot carry a stack comment.
+                        let check_old_comment = !bp.needs_create
+                            && (find_stack_in_body(remote_body).is_none()
+                                || (bp.needs_body_sync
+                                    && find_stack_in_body(&desired_body).is_none()));
                         let pb = &pb;
                         async move {
                             let rendered = rendered?;
@@ -4437,7 +4440,9 @@ mod tests {
             updated_bodies[0].1
         );
 
-        // No comment API calls should be made in steady-state body mode.
+        // PRs created in this run cannot carry a stack comment, so none are
+        // listed, let alone created.
+        assert!(forge.listed_comments.lock().unwrap().is_empty());
         assert!(forge.created_comments.lock().unwrap().is_empty());
 
         for (bp, (number, body)) in plan.bookmark_plans.iter_mut().zip(&updated_bodies) {
