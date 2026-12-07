@@ -1302,37 +1302,36 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
                             }
 
                             // Retire the old comment after the body is current.
+                            let mut removed = false;
                             if check_old_comment {
                                 let comments =
                                     forge.list_comments(pr_number).await.map_err(|source| {
                                         SubmitError::CommentFailed { pr_number, source }
                                     })?;
-                                if let Some(old) = find_stack_comment(&comments)
-                                    && let Err(e) = forge.delete_comment(old.id).await
-                                {
-                                    pb.println(format!(
-                                        "  Warning: failed to delete old stack comment on PR \
-                                         #{pr_number} during migration: {e}"
-                                    ));
+                                if let Some(old) = find_stack_comment(&comments) {
+                                    match forge.delete_comment(old.id).await {
+                                        Ok(()) => removed = true,
+                                        Err(e) => pb.println(format!(
+                                            "  Warning: failed to delete old stack comment on PR \
+                                             #{pr_number} during migration: {e}"
+                                        )),
+                                    }
                                 }
                             }
-                            Ok::<bool, SubmitError>(changed)
+                            Ok::<(bool, bool), SubmitError>((changed, removed))
                         }
                     })
                     .collect();
                 let body_results = futures::future::join_all(body_futures).await;
                 let mut updated = 0;
+                let mut removed = 0;
                 for result in body_results {
-                    if result? {
-                        updated += 1;
-                    }
+                    let (body_changed, comment_removed) = result?;
+                    updated += usize::from(body_changed);
+                    removed += usize::from(comment_removed);
                 }
-                if updated == 0 {
-                    pb.println("  Stack overview is already up to date.");
-                } else {
-                    pb.println(format!(
-                        "  Stack section updated in the body of {updated} PR(s)."
-                    ));
+                for line in body_overview_summary(updated, removed) {
+                    pb.println(line);
                 }
             }
             // Handled by the cleanup branch above, which runs before any of
@@ -1350,6 +1349,26 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
     }
 
     Ok(SubmissionResult { stack_entries })
+}
+
+/// The progress lines summarising a body-placement run: how many PR bodies
+/// were rewritten and how many old stack comments were deleted.
+fn body_overview_summary(bodies_updated: usize, comments_removed: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    if bodies_updated > 0 {
+        lines.push(format!(
+            "  Stack section updated in the body of {bodies_updated} PR(s)."
+        ));
+    }
+    if comments_removed > 0 {
+        lines.push(format!(
+            "  Removed the old stack comment from {comments_removed} PR(s)."
+        ));
+    }
+    if lines.is_empty() {
+        lines.push("  Stack overview is already up to date.".to_string());
+    }
+    lines
 }
 
 /// Whether a native server-side stack is in effect for one run.
@@ -4334,6 +4353,25 @@ mod tests {
     // -----------------------------------------------------------------------
     // Body placement tests
     // -----------------------------------------------------------------------
+
+    #[test]
+    fn body_overview_summary_reports_a_removed_comment_even_when_no_body_changed() {
+        assert_eq!(
+            body_overview_summary(0, 0),
+            ["  Stack overview is already up to date."]
+        );
+        assert_eq!(
+            body_overview_summary(0, 1),
+            ["  Removed the old stack comment from 1 PR(s)."]
+        );
+        assert_eq!(
+            body_overview_summary(2, 1),
+            [
+                "  Stack section updated in the body of 2 PR(s).",
+                "  Removed the old stack comment from 1 PR(s).",
+            ]
+        );
+    }
 
     #[tokio::test]
     async fn execute_body_mode_creates_fences_and_edits_only_stale_ones() {
