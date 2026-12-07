@@ -1312,7 +1312,7 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
                                 {
                                     pb.println(format!(
                                         "  Warning: failed to delete old stack comment on PR \
-                                             #{pr_number} during migration: {e}"
+                                         #{pr_number} during migration: {e}"
                                     ));
                                 }
                             }
