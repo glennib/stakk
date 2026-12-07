@@ -115,16 +115,23 @@ impl Forge for GitHubForge {
     }
 
     async fn list_comments(&self, pr_number: u64) -> Result<Vec<Comment>, ForgeError> {
-        let comments = self
+        // The stack comment can sit on any page of a long discussion; missing
+        // it makes comment mode post a duplicate.
+        let first_page = self
             .client
             .issues(&self.owner, &self.repo)
             .list_comments(pr_number)
+            .per_page(100)
             .send()
+            .await
+            .map_err(map_octocrab_error)?;
+        let comments = self
+            .client
+            .all_pages(first_page)
             .await
             .map_err(map_octocrab_error)?;
 
         Ok(comments
-            .items
             .into_iter()
             .map(|c| Comment {
                 id: c.id.into_inner(),
