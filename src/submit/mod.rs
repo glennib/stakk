@@ -901,9 +901,8 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
     let mut pushed: HashSet<String> = HashSet::new();
     let mut stack_entries = Vec::new();
 
-    // Returns the body that is currently live on GitHub for this bookmark:
-    // the commit-derived body if we just synced or created it, otherwise the
-    // body fetched during planning.
+    // Use the commit-derived body for creation and content sync (including
+    // sync deferred to the body-splice phase), or the body fetched in planning.
     let effective_body = |bp: &BookmarkPlan| -> Option<String> {
         if bp.needs_create || bp.needs_body_sync {
             bp.body.clone()
@@ -1077,8 +1076,7 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
     // Body syncs, in one pass for every placement. Skipped only when the
     // body-splice phase below covers them — a body-resolved placement on a
     // real stack folds each sync into its own body write, one API call
-    // instead of two. This runs before step 3 so `effective_body` stays
-    // truthful for every later reader.
+    // instead of two. Other placements see the already-synced body below.
     let body_splice_runs = effective == EffectivePlacement::Body && stack_entries.len() > 1;
     if !body_splice_runs {
         let sync_futures: Vec<_> = plan
@@ -1112,7 +1110,7 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
         }
     }
 
-    // Step 3: Concurrently create/update stack comments on all PRs.
+    // Step 3: Reconcile the stack overview on all PRs.
     //
     // Cleanup-resolved placements write no stack info and instead retire any
     // artifacts left on the PRs; single-bookmark submissions take the same
@@ -1154,7 +1152,7 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
             pb.println(format!("  Removed stale stack info from {cleaned} PR(s)."));
         }
     } else if stack_entries.len() > 1 {
-        pb.set_message("Updating stack comments...");
+        pb.set_message("Updating stack overviews...");
         let comment_data = StackCommentData {
             version: 0,
             stack: stack_entries.clone(),
@@ -1214,10 +1212,16 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
                                     SubmitError::CommentFailed { pr_number, source }
                                 })?;
 
-                            if let Some(existing) = find_stack_comment(&existing_comments) {
-                                forge.update_comment(existing.id, &rendered).await.map_err(
-                                    |source| SubmitError::CommentFailed { pr_number, source },
-                                )?;
+                            let updated = if let Some(existing) =
+                                find_stack_comment(&existing_comments)
+                            {
+                                let changed = existing.body != rendered;
+                                if changed {
+                                    forge.update_comment(existing.id, &rendered).await.map_err(
+                                        |source| SubmitError::CommentFailed { pr_number, source },
+                                    )?;
+                                }
+                                changed
                             } else {
                                 forge.create_comment(pr_number, &rendered).await.map_err(
                                     |source| SubmitError::CommentFailed { pr_number, source },
@@ -1237,78 +1241,98 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
                                         ));
                                     }
                                 }
-                            }
-                            Ok::<(), SubmitError>(())
+                                true
+                            };
+                            Ok::<bool, SubmitError>(updated)
                         }
                     })
                     .collect();
                 let comment_results = futures::future::join_all(comment_futures).await;
+                let mut updated = 0;
                 for result in comment_results {
-                    result?;
+                    if result? {
+                        updated += 1;
+                    }
                 }
-                pb.println(format!(
-                    "  Stack comment updated on {} PR(s).",
-                    stack_entries.len()
-                ));
+                if updated == 0 {
+                    pb.println("  Stack overview is already up to date.");
+                } else {
+                    pb.println(format!("  Stack comment updated on {updated} PR(s)."));
+                }
             }
             EffectivePlacement::Body => {
-                let body_futures: Vec<_> =
-                    stack_entries
-                        .iter()
-                        .enumerate()
-                        .map(|(i, entry)| {
-                            let mut entries = entry_contexts.clone();
-                            entries[i].is_current = true;
-                            let ctx = StackCommentContext {
-                                stack_size: entries.len(),
-                                current_bookmark: entry.bookmark_name.clone(),
-                                default_branch: plan.default_branch.clone(),
-                                stakk_url: STAKK_REPO_URL.to_string(),
-                                stack: entries,
-                            };
+                let body_futures: Vec<_> = stack_entries
+                    .iter()
+                    .enumerate()
+                    .map(|(i, entry)| {
+                        let mut entries = entry_contexts.clone();
+                        entries[i].is_current = true;
+                        let ctx = StackCommentContext {
+                            stack_size: entries.len(),
+                            current_bookmark: entry.bookmark_name.clone(),
+                            default_branch: plan.default_branch.clone(),
+                            stakk_url: STAKK_REPO_URL.to_string(),
+                            stack: entries,
+                        };
 
-                            let rendered = format_stack_comment(&comment_data, &ctx, &template);
-                            let pr_number = entry.pr_number;
-                            let bp = &plan.bookmark_plans[i];
-                            let existing_body = effective_body(bp).unwrap_or_default();
-                            let had_fence = find_stack_in_body(&existing_body).is_some();
-                            let pb = &pb;
-                            async move {
-                                let rendered = rendered?;
-                                let new_body = splice_stack_into_body(&existing_body, &rendered);
+                        let rendered = format_stack_comment(&comment_data, &ctx, &template);
+                        let pr_number = entry.pr_number;
+                        let bp = &plan.bookmark_plans[i];
+                        let remote_body = if bp.needs_create {
+                            bp.body.as_deref()
+                        } else {
+                            bp.existing_pr.as_ref().and_then(|pr| pr.body.as_deref())
+                        }
+                        .unwrap_or_default();
+                        let desired_body = effective_body(bp).unwrap_or_default();
+                        // A deferred body sync can retry cleanup from an
+                        // earlier migration that installed the fence but
+                        // failed to delete the old stack comment.
+                        let check_old_comment = find_stack_in_body(remote_body).is_none()
+                            || (bp.needs_body_sync && find_stack_in_body(&desired_body).is_none());
+                        let pb = &pb;
+                        async move {
+                            let rendered = rendered?;
+                            let new_body = splice_stack_into_body(&desired_body, &rendered);
+                            let changed = new_body != remote_body;
+                            if changed {
                                 forge.update_pr_body(pr_number, &new_body).await.map_err(
                                     |source| SubmitError::BodyUpdateFailed { pr_number, source },
                                 )?;
+                            }
 
-                                // Migration: if no existing fenced section was
-                                // found,
-                                // check for an old stack comment and delete it.
-                                if !had_fence {
-                                    let comments =
-                                        forge.list_comments(pr_number).await.map_err(|source| {
-                                            SubmitError::CommentFailed { pr_number, source }
-                                        })?;
-                                    if let Some(old) = find_stack_comment(&comments)
-                                        && let Err(e) = forge.delete_comment(old.id).await
-                                    {
-                                        pb.println(format!(
+                            // Retire the old comment after the body is current.
+                            let mut removed = false;
+                            if check_old_comment {
+                                let comments =
+                                    forge.list_comments(pr_number).await.map_err(|source| {
+                                        SubmitError::CommentFailed { pr_number, source }
+                                    })?;
+                                if let Some(old) = find_stack_comment(&comments) {
+                                    match forge.delete_comment(old.id).await {
+                                        Ok(()) => removed = true,
+                                        Err(e) => pb.println(format!(
                                             "  Warning: failed to delete old stack comment on PR \
                                              #{pr_number} during migration: {e}"
-                                        ));
+                                        )),
                                     }
                                 }
-                                Ok::<(), SubmitError>(())
                             }
-                        })
-                        .collect();
+                            Ok::<(bool, bool), SubmitError>((changed, removed))
+                        }
+                    })
+                    .collect();
                 let body_results = futures::future::join_all(body_futures).await;
+                let mut updated = 0;
+                let mut removed = 0;
                 for result in body_results {
-                    result?;
+                    let (body_changed, comment_removed) = result?;
+                    updated += usize::from(body_changed);
+                    removed += usize::from(comment_removed);
                 }
-                pb.println(format!(
-                    "  Stack section updated in {} PR bodies.",
-                    stack_entries.len()
-                ));
+                for line in body_overview_summary(updated, removed) {
+                    pb.println(line);
+                }
             }
             // Handled by the cleanup branch above, which runs before any of
             // the rendering setup this arm would not use.
@@ -1325,6 +1349,26 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
     }
 
     Ok(SubmissionResult { stack_entries })
+}
+
+/// The progress lines summarising a body-placement run: how many PR bodies
+/// were rewritten and how many old stack comments were deleted.
+fn body_overview_summary(bodies_updated: usize, comments_removed: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    if bodies_updated > 0 {
+        lines.push(format!(
+            "  Stack section updated in the body of {bodies_updated} PR(s)."
+        ));
+    }
+    if comments_removed > 0 {
+        lines.push(format!(
+            "  Removed the old stack comment from {comments_removed} PR(s)."
+        ));
+    }
+    if lines.is_empty() {
+        lines.push("  Stack overview is already up to date.".to_string());
+    }
+    lines
 }
 
 /// Whether a native server-side stack is in effect for one run.
@@ -3448,8 +3492,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_creates_stack_comments() {
-        let plan = SubmissionPlan {
+    async fn execute_creates_stack_comments_and_edits_only_stale_ones() {
+        let mut plan = SubmissionPlan {
             bookmark_plans: vec![
                 BookmarkPlan {
                     bookmark_name: "feat-a".to_string(),
@@ -3498,12 +3542,49 @@ mod tests {
         .await
         .unwrap();
 
-        let comments = forge.created_comments.lock().unwrap();
+        let comments = forge.created_comments.into_inner().unwrap();
         // One stack comment per PR.
         assert_eq!(comments.len(), 2);
         // Comments should contain STAKK_STACK metadata.
         assert!(comments[0].1.contains("STAKK_STACK"));
         assert!(comments[1].1.contains("STAKK_STACK"));
+
+        for (bp, (number, _)) in plan.bookmark_plans.iter_mut().zip(&comments) {
+            bp.existing_pr = Some(make_pr(*number, &bp.bookmark_name, &bp.base));
+            bp.needs_create = false;
+            bp.needs_push = false;
+        }
+        let forge = MockForge::new()
+            .with_existing_comments(
+                comments[0].0,
+                vec![Comment {
+                    id: 901,
+                    body: comments[0].1.clone(),
+                }],
+            )
+            .with_existing_comments(
+                comments[1].0,
+                vec![Comment {
+                    id: 902,
+                    body: format!("{}\nStale text", comments[1].1),
+                }],
+            );
+        execute_submission_plan(
+            &plan,
+            &jj,
+            &forge,
+            &env,
+            StackPlacement::Comment,
+            NativeStacks::Ignore,
+        )
+        .await
+        .unwrap();
+
+        assert!(forge.created_comments.lock().unwrap().is_empty());
+        assert_eq!(
+            *forge.updated_comments.lock().unwrap(),
+            [(902, comments[1].1.clone())]
+        );
     }
 
     #[tokio::test]
@@ -3864,7 +3945,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_body_mode_sync_uses_commit_body_for_fence() {
+    async fn execute_body_mode_sync_updates_fence_and_retries_comment_cleanup() {
+        let fenced_body = splice_stack_into_body("previous body", "stale stack");
         let plan = SubmissionPlan {
             bookmark_plans: vec![
                 BookmarkPlan {
@@ -3872,7 +3954,7 @@ mod tests {
                     base: "main".to_string(),
                     title: "feature a".to_string(),
                     body: Some("new commit body".to_string()),
-                    existing_pr: Some(make_pr(10, "feat-a", "main")),
+                    existing_pr: Some(make_pr_with_body(10, "feat-a", "main", &fenced_body)),
                     needs_push: true,
                     needs_create: false,
                     needs_base_update: false,
@@ -3900,7 +3982,13 @@ mod tests {
 
         let (runner, _push_calls) = MockJjRunner::new();
         let jj = Jj::new(runner);
-        let forge = MockForge::new();
+        let forge = MockForge::new().with_existing_comments(
+            10,
+            vec![Comment {
+                id: 999,
+                body: "<!--- STAKK_STACK: e30= --->\nold stack comment".to_string(),
+            }],
+        );
         let env = test_comment_env();
 
         execute_submission_plan(
@@ -3919,12 +4007,18 @@ mod tests {
         // So there should be exactly 2 body updates (one per PR), not 4.
         let updated_bodies = forge.updated_bodies.lock().unwrap();
         assert_eq!(updated_bodies.len(), 2);
-        // Both bodies should contain the commit text and the STAKK_BODY_START
-        // fence.
-        assert!(updated_bodies[0].1.contains("new commit body"));
+        assert_eq!(updated_bodies[0].0, 10);
+        assert_eq!(
+            strip_stack_from_body(&updated_bodies[0].1),
+            "new commit body"
+        );
+        assert!(!updated_bodies[0].1.contains("stale stack"));
         assert!(updated_bodies[0].1.contains("STAKK_BODY_START"));
-        assert!(updated_bodies[1].1.contains("commit body b"));
+        assert_eq!(updated_bodies[1].0, 11);
+        assert_eq!(strip_stack_from_body(&updated_bodies[1].1), "commit body b");
         assert!(updated_bodies[1].1.contains("STAKK_BODY_START"));
+        assert_eq!(*forge.listed_comments.lock().unwrap(), [10, 11]);
+        assert_eq!(*forge.deleted_comments.lock().unwrap(), [999]);
     }
 
     // -----------------------------------------------------------------------
@@ -4260,15 +4354,34 @@ mod tests {
     // Body placement tests
     // -----------------------------------------------------------------------
 
+    #[test]
+    fn body_overview_summary_reports_a_removed_comment_even_when_no_body_changed() {
+        assert_eq!(
+            body_overview_summary(0, 0),
+            ["  Stack overview is already up to date."]
+        );
+        assert_eq!(
+            body_overview_summary(0, 1),
+            ["  Removed the old stack comment from 1 PR(s)."]
+        );
+        assert_eq!(
+            body_overview_summary(2, 1),
+            [
+                "  Stack section updated in the body of 2 PR(s).",
+                "  Removed the old stack comment from 1 PR(s).",
+            ]
+        );
+    }
+
     #[tokio::test]
-    async fn execute_body_mode_creates_fenced_section() {
-        let plan = SubmissionPlan {
+    async fn execute_body_mode_creates_fences_and_edits_only_stale_ones() {
+        let mut plan = SubmissionPlan {
             bookmark_plans: vec![
                 BookmarkPlan {
                     bookmark_name: "feat-a".to_string(),
                     base: "main".to_string(),
                     title: "feature a".to_string(),
-                    body: None,
+                    body: Some("Original PR body".to_string()),
                     existing_pr: None,
                     needs_push: true,
                     needs_create: true,
@@ -4311,7 +4424,7 @@ mod tests {
         .await
         .unwrap();
 
-        let updated_bodies = forge.updated_bodies.lock().unwrap();
+        let updated_bodies = forge.updated_bodies.into_inner().unwrap();
         assert_eq!(updated_bodies.len(), 2);
         assert!(
             updated_bodies[0].1.contains("STAKK_BODY_START"),
@@ -4325,8 +4438,54 @@ mod tests {
         );
 
         // No comment API calls should be made in steady-state body mode.
-        let created_comments = forge.created_comments.lock().unwrap();
-        assert_eq!(created_comments.len(), 0);
+        assert!(forge.created_comments.lock().unwrap().is_empty());
+
+        for (bp, (number, body)) in plan.bookmark_plans.iter_mut().zip(&updated_bodies) {
+            bp.existing_pr = Some(make_pr_with_body(
+                *number,
+                &bp.bookmark_name,
+                &bp.base,
+                body,
+            ));
+            bp.needs_create = false;
+            bp.needs_push = false;
+        }
+        let forge = MockForge::new();
+        execute_submission_plan(
+            &plan,
+            &jj,
+            &forge,
+            &env,
+            StackPlacement::Body,
+            NativeStacks::Ignore,
+        )
+        .await
+        .unwrap();
+
+        assert!(forge.updated_bodies.lock().unwrap().is_empty());
+        assert!(forge.listed_comments.lock().unwrap().is_empty());
+
+        let (number, current_body) = &updated_bodies[0];
+        let suffix = "\nAfter the overview.";
+        let stale_body = splice_stack_into_body(current_body, "stale stack");
+        plan.bookmark_plans[0].existing_pr.as_mut().unwrap().body =
+            Some(format!("{stale_body}{suffix}"));
+
+        execute_submission_plan(
+            &plan,
+            &jj,
+            &forge,
+            &env,
+            StackPlacement::Body,
+            NativeStacks::Ignore,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(
+            *forge.updated_bodies.lock().unwrap(),
+            [(*number, format!("{current_body}{suffix}"))]
+        );
     }
 
     #[tokio::test]
