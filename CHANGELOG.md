@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.11](https://github.com/glennib/stakk/compare/v3.0.10...v3.0.11) - 2026-12-07
+
+### Fixed
+
+- read every page of a GitHub PR's comments
+- retire a leftover body fence whenever the stack comment exists
+- skip the old-comment lookup on PRs created in the same run
+- report old stack comments removed in body mode
+- serialize Forgejo writes and skip unchanged stack overviews
+
+### Other
+
+- *(deps)* update dependency rumdl to v0.3.11 ([#419](https://github.com/glennib/stakk/pull/419))
+- *(deps)* update dependency uv to v0.13.13 ([#420](https://github.com/glennib/stakk/pull/420))
+- pluralise the body-mode stack summary with PR(s)
+- apply nightly rustfmt to the old-comment warning
+- *(deps)* lock file maintenance ([#417](https://github.com/glennib/stakk/pull/417))
+- *(deps)* update dependency rumdl to v0.3.10 ([#416](https://github.com/glennib/stakk/pull/416))
+- *(deps)* update dependency cargo-binstall to v1.29.0 ([#415](https://github.com/glennib/stakk/pull/415))
+- *(deps)* update dependency rumdl to v0.3.9 ([#414](https://github.com/glennib/stakk/pull/414))
+- *(deps)* update dependency rumdl to v0.3.7 ([#413](https://github.com/glennib/stakk/pull/413))
+- *(deps)* update rust crate toml to v1.2.3 ([#407](https://github.com/glennib/stakk/pull/407))
+- *(deps)* update rust crate clap to v4.6.10 ([#403](https://github.com/glennib/stakk/pull/403))
+- *(deps)* update dependency rumdl to v0.3.6 ([#399](https://github.com/glennib/stakk/pull/399))
+- *(deps)* update dependency uv to v0.13.10 ([#412](https://github.com/glennib/stakk/pull/412))
+- *(deps)* update rust crate jiff to v1.0.3 ([#411](https://github.com/glennib/stakk/pull/411))
+- *(deps)* lock file maintenance ([#409](https://github.com/glennib/stakk/pull/409))
+
 ## [3.0.10](https://github.com/glennib/stakk/compare/v3.0.9...v3.0.10) - 2026-11-22
 
 ### Fixed
