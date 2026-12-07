@@ -1330,7 +1330,9 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
                 if updated == 0 {
                     pb.println("  Stack overview is already up to date.");
                 } else {
-                    pb.println(format!("  Stack section updated in {updated} PR bodies."));
+                    pb.println(format!(
+                        "  Stack section updated in the body of {updated} PR(s)."
+                    ));
                 }
             }
             // Handled by the cleanup branch above, which runs before any of
