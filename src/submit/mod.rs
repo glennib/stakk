@@ -1212,7 +1212,7 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
                                     SubmitError::CommentFailed { pr_number, source }
                                 })?;
 
-                            let updated = if let Some(existing) =
+                            let changed = if let Some(existing) =
                                 find_stack_comment(&existing_comments)
                             {
                                 let changed = existing.body != rendered;
@@ -1226,38 +1226,44 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
                                 forge.create_comment(pr_number, &rendered).await.map_err(
                                     |source| SubmitError::CommentFailed { pr_number, source },
                                 )?;
-
-                                // Migration: if switching from body mode, strip
-                                // the fenced section from the PR body.
-                                if let Some(body) = &existing_body
-                                    && find_stack_in_body(body).is_some()
-                                {
-                                    let stripped = strip_stack_from_body(body);
-                                    if let Err(e) = forge.update_pr_body(pr_number, &stripped).await
-                                    {
-                                        pb.println(format!(
-                                            "  Warning: failed to strip stack from PR \
-                                             #{pr_number} body during migration: {e}"
-                                        ));
-                                    }
-                                }
                                 true
                             };
-                            Ok::<bool, SubmitError>(updated)
+
+                            // Retire a body-mode fence once the comment is in
+                            // place, including one an earlier migration failed
+                            // to strip.
+                            let mut stripped = false;
+                            if let Some(body) = &existing_body
+                                && find_stack_in_body(body).is_some()
+                            {
+                                match forge
+                                    .update_pr_body(pr_number, &strip_stack_from_body(body))
+                                    .await
+                                {
+                                    Ok(()) => stripped = true,
+                                    Err(e) => pb.println(format!(
+                                        "  Warning: failed to strip stack from PR #{pr_number} \
+                                         body during migration: {e}"
+                                    )),
+                                }
+                            }
+                            Ok::<(bool, bool), SubmitError>((changed, stripped))
                         }
                     })
                     .collect();
                 let comment_results = futures::future::join_all(comment_futures).await;
                 let mut updated = 0;
+                let mut stripped = 0;
                 for result in comment_results {
-                    if result? {
-                        updated += 1;
-                    }
+                    let (comment_changed, body_stripped) = result?;
+                    updated += usize::from(comment_changed);
+                    stripped += usize::from(body_stripped);
                 }
-                if updated == 0 {
-                    pb.println("  Stack overview is already up to date.");
-                } else {
-                    pb.println(format!("  Stack comment updated on {updated} PR(s)."));
+                for line in overview_summary(
+                    (updated, "Stack comment updated on"),
+                    (stripped, "Removed the old stack section from the body of"),
+                ) {
+                    pb.println(line);
                 }
             }
             EffectivePlacement::Body => {
@@ -1333,7 +1339,10 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
                     updated += usize::from(body_changed);
                     removed += usize::from(comment_removed);
                 }
-                for line in body_overview_summary(updated, removed) {
+                for line in overview_summary(
+                    (updated, "Stack section updated in the body of"),
+                    (removed, "Removed the old stack comment from"),
+                ) {
                     pb.println(line);
                 }
             }
@@ -1354,19 +1363,16 @@ pub async fn execute_submission_plan<R: JjRunner, F: Forge>(
     Ok(SubmissionResult { stack_entries })
 }
 
-/// The progress lines summarising a body-placement run: how many PR bodies
-/// were rewritten and how many old stack comments were deleted.
-fn body_overview_summary(bodies_updated: usize, comments_removed: usize) -> Vec<String> {
+/// The progress lines summarising a placement run: how many PRs got the
+/// overview written in the placement's own location, and how many had the
+/// other placement's leftover retired. Each pair is a count and the phrase
+/// it completes.
+fn overview_summary(written: (usize, &str), retired: (usize, &str)) -> Vec<String> {
     let mut lines = Vec::new();
-    if bodies_updated > 0 {
-        lines.push(format!(
-            "  Stack section updated in the body of {bodies_updated} PR(s)."
-        ));
-    }
-    if comments_removed > 0 {
-        lines.push(format!(
-            "  Removed the old stack comment from {comments_removed} PR(s)."
-        ));
+    for (count, phrase) in [written, retired] {
+        if count > 0 {
+            lines.push(format!("  {phrase} {count} PR(s)."));
+        }
     }
     if lines.is_empty() {
         lines.push("  Stack overview is already up to date.".to_string());
@@ -3557,6 +3563,10 @@ mod tests {
             bp.needs_create = false;
             bp.needs_push = false;
         }
+        // A fence a failed body-to-comment migration left next to a current
+        // comment.
+        plan.bookmark_plans[0].existing_pr.as_mut().unwrap().body =
+            Some(splice_stack_into_body("Original PR body", "stale stack"));
         let forge = MockForge::new()
             .with_existing_comments(
                 comments[0].0,
@@ -3587,6 +3597,10 @@ mod tests {
         assert_eq!(
             *forge.updated_comments.lock().unwrap(),
             [(902, comments[1].1.clone())]
+        );
+        assert_eq!(
+            *forge.updated_bodies.lock().unwrap(),
+            [(comments[0].0, "Original PR body".to_string())]
         );
     }
 
@@ -4358,21 +4372,14 @@ mod tests {
     // -----------------------------------------------------------------------
 
     #[test]
-    fn body_overview_summary_reports_a_removed_comment_even_when_no_body_changed() {
+    fn overview_summary_reports_a_retired_leftover_even_when_nothing_was_written() {
+        let summary =
+            |written, retired| overview_summary((written, "Written on"), (retired, "Retired from"));
+        assert_eq!(summary(0, 0), ["  Stack overview is already up to date."]);
+        assert_eq!(summary(0, 1), ["  Retired from 1 PR(s)."]);
         assert_eq!(
-            body_overview_summary(0, 0),
-            ["  Stack overview is already up to date."]
-        );
-        assert_eq!(
-            body_overview_summary(0, 1),
-            ["  Removed the old stack comment from 1 PR(s)."]
-        );
-        assert_eq!(
-            body_overview_summary(2, 1),
-            [
-                "  Stack section updated in the body of 2 PR(s).",
-                "  Removed the old stack comment from 1 PR(s).",
-            ]
+            summary(2, 1),
+            ["  Written on 2 PR(s).", "  Retired from 1 PR(s)."]
         );
     }
 
