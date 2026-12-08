@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.12](https://github.com/glennib/stakk/compare/v3.0.11...v3.0.12) - 2026-12-08
+
+### Other
+
+- *(deps)* update dependency rumdl to v0.4.0 ([#427](https://github.com/glennib/stakk/pull/427))
+- *(deps)* update dependency jj to v0.48.0 ([#426](https://github.com/glennib/stakk/pull/426))
+- *(deps)* update rust crate serde_json to v1.0.157 ([#424](https://github.com/glennib/stakk/pull/424))
+- *(deps)* update dependency cargo:release-plz to v0.5.0 ([#425](https://github.com/glennib/stakk/pull/425))
+
 ## [3.0.11](https://github.com/glennib/stakk/compare/v3.0.10...v3.0.11) - 2026-12-07
 
 ### Fixed
