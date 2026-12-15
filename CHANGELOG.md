@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.14](https://github.com/glennib/stakk/compare/v3.0.13...v3.0.14) - 2026-12-15
+
+### Fixed
+
+- *(deps)* switch the rustls crypto provider from ring to aws-lc-rs
+
+### Other
+
+- *(deps)* lock file maintenance ([#442](https://github.com/glennib/stakk/pull/442))
+
 ## [3.0.13](https://github.com/glennib/stakk/compare/v3.0.12...v3.0.13) - 2026-12-15
 
 ### Fixed
