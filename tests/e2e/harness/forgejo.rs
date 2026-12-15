@@ -67,10 +67,6 @@ pub struct ForgejoApi {
 
 impl ForgejoApi {
     pub fn new(env: &Env) -> Self {
-        // reqwest is built with `rustls-no-provider`, so a process-level
-        // provider has to be in place before a client is built, even for a
-        // plain-http instance. An `Err` means one is installed already.
-        let _ = rustls::crypto::ring::default_provider().install_default();
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .build()

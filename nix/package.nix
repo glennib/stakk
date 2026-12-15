@@ -1,7 +1,9 @@
 {
   lib,
+  aws-lc,
   cacert,
   installShellFiles,
+  pkg-config,
   rustPlatform,
   stdenv,
 }:
@@ -58,7 +60,15 @@ rustPlatform.buildRustPackage {
     export SSL_CERT_FILE=${cacert}/etc/ssl/certs/ca-bundle.crt
   '';
 
-  nativeBuildInputs = [ installShellFiles ];
+  # nixpkgs' cargo setup hook exports `AWS_LC_SYS_USE_SYSTEM=1`, so aws-lc-sys
+  # links nixpkgs' `aws-lc`, found through pkg-config, instead of compiling its
+  # bundled copy; without these its build script panics. This mirrors nixpkgs'
+  # own `aws-lc-sys` entry in `defaultCrateOverrides`.
+  nativeBuildInputs = [
+    installShellFiles
+    pkg-config
+  ];
+  buildInputs = [ aws-lc ];
 
   # `stakk completions` needs neither jj nor a repository, so generating the
   # completions from the binary that was just built is safe.

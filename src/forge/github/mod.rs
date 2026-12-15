@@ -282,6 +282,23 @@ mod tests {
 
     use super::*;
 
+    /// octocrab resolves its rustls provider and loads the native root store
+    /// when the client is built, so a TLS setup it cannot use fails here.
+    /// Nothing else builds a GitHub client without a live forge: the e2e
+    /// suite runs against Forgejo only.
+    #[tokio::test]
+    async fn the_github_client_builds() {
+        GitHubForge::new("token", "owner".into(), "repo".into(), None)
+            .expect("the github.com client should build without a network");
+        GitHubForge::new(
+            "token",
+            "owner".into(),
+            "repo".into(),
+            Some("https://ghes.example.com/api/v3"),
+        )
+        .expect("an Enterprise client should build without a network");
+    }
+
     #[test]
     fn stack_membership_refusal_finds_the_stack_message() {
         // The body GitHub sent for a base change on a stacked PR (#299).

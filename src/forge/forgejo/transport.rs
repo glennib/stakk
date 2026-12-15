@@ -77,28 +77,8 @@ impl ReqwestTransport {
     fn build(
         configure: impl FnOnce(reqwest::ClientBuilder) -> reqwest::ClientBuilder,
     ) -> Result<Self, TransportError> {
-        install_crypto_provider();
         let client = configure(reqwest::Client::builder().user_agent(USER_AGENT)).build()?;
         Ok(Self { client })
-    }
-}
-
-/// Make `ring` the process-level rustls crypto provider unless one is
-/// installed already.
-///
-/// reqwest's `rustls-no-provider` feature links rustls without choosing a
-/// backend, and its `Client::build()` panics when no process-level default
-/// is installed — it does *not* fall back to rustls's own resolution from
-/// crate features. octocrab's hyper-rustls does use that resolution, but only
-/// when it first builds a client, which a Forgejo-only run never does. `ring`
-/// is the one provider in the dependency tree (octocrab links it), so naming
-/// it here changes nothing about which code does the crypto; it only runs the
-/// installation before reqwest asks. A provider installed earlier — octocrab
-/// first, or a second transport — makes `install_default` return `Err`, which
-/// is the state wanted and is ignored.
-fn install_crypto_provider() {
-    if rustls::crypto::CryptoProvider::get_default().is_none() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
     }
 }
 
@@ -259,29 +239,19 @@ mod tests {
     /// talks plain `http` to a local instance, where TLS is never set up and
     /// a provider problem stays invisible.
     ///
-    /// reqwest resolves the rustls provider when the client is built, not on
-    /// the first handshake, and panics if none is installed. Under nextest
-    /// every test is its own process, so this one starts with no provider
-    /// installed and exercises `install_crypto_provider` for real; under a
-    /// shared-process runner another test may have installed it first, and
-    /// `new()` has to succeed either way — which is also why building a
-    /// second transport must not fail.
+    /// reqwest resolves the rustls provider and the platform root store when
+    /// the client is built, not on the first handshake, so a missing provider
+    /// or an empty trust store fails here.
     #[test]
-    fn the_real_client_builds_with_a_provider_installed() {
+    fn the_real_client_builds() {
         ReqwestTransport::new().expect("the reqwest client should build without a network");
-        assert!(
-            rustls::crypto::CryptoProvider::get_default().is_some(),
-            "building the transport should leave a process-level provider installed"
-        );
-        ReqwestTransport::new().expect("a second transport should build too");
     }
 
     /// Same check for the probe client, which configures the builder
-    /// differently and must install the provider all the same.
+    /// differently.
     #[test]
-    fn the_probing_client_builds_with_a_provider_installed() {
+    fn the_probing_client_builds() {
         ReqwestTransport::probing().expect("the probe client should build without a network");
-        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
     }
 
     #[test]
