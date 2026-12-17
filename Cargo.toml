@@ -1,6 +1,6 @@
 [package]
 name = "stakk"
-version = "3.0.12"
+version = "3.0.14"
 edition = "2024"
 repository = "https://github.com/glennib/stakk"
 description = "A CLI tool that bridges Jujutsu (jj) bookmarks to GitHub or Forgejo stacked pull requests"
@@ -36,23 +36,20 @@ http = "1.4.0"
 indicatif = "0.18"
 miette = { version = "7", features = ["fancy"] }
 minijinja = { version = "3", default-features = false, features = ["builtins", "serde"] }
-# Octocrab's defaults minus the `jwt*` features: stakk never authenticates as a
-# GitHub App, and `jwt-aws-lc-rs` (the default since 0.54.3) links `aws-lc-sys`,
-# whose Windows build needs NASM.
+# octocrab and reqwest both use aws-lc-rs as the rustls provider, each picking
+# it from its own features since nothing installs a process-level default.
+# `mise run deps:check` keeps `ring` out: it would be linked and never used.
+# The `jwt*` features are left out: stakk never authenticates as a GitHub App.
 octocrab = { version = "0.55.0", default-features = false, features = [
   "default-client",
   "follow-redirect",
   "retry",
   "rustls",
-  "rustls-ring",
+  "rustls-aws-lc-rs",
   "timeout",
   "tracing",
 ] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json"] }
-# Direct edge onto the rustls octocrab already links, so `forge::forgejo::transport`
-# can install `ring` as the process-level provider — reqwest's `rustls-no-provider`
-# panics at client build without one. No second provider: keep `aws-lc-rs` out.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
 ratatui = "0.30"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

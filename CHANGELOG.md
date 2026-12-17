@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.14](https://github.com/glennib/stakk/compare/v3.0.13...v3.0.14) - 2026-12-15
+
+### Fixed
+
+- *(deps)* switch the rustls crypto provider from ring to aws-lc-rs
+
+### Other
+
+- *(deps)* lock file maintenance ([#442](https://github.com/glennib/stakk/pull/442))
+
+## [3.0.13](https://github.com/glennib/stakk/compare/v3.0.12...v3.0.13) - 2026-12-15
+
+### Fixed
+
+- *(deps)* update rust crate octocrab to 0.55.0 ([#434](https://github.com/glennib/stakk/pull/434))
+
+### Other
+
+- *(deps)* update dependency cargo:cargo-nextest to v0.9.154 ([#443](https://github.com/glennib/stakk/pull/443))
+- *(deps)* update dependency cargo-binstall to v1.30.0 ([#441](https://github.com/glennib/stakk/pull/441))
+- *(deps)* update dependency uv to v0.13.15 ([#440](https://github.com/glennib/stakk/pull/440))
+- *(deps)* update rust crate tokio to v1.54.2 ([#439](https://github.com/glennib/stakk/pull/439))
+- *(deps)* update dependency rumdl to v0.4.2 ([#438](https://github.com/glennib/stakk/pull/438))
+- *(deps)* update dependency uv to v0.13.14 ([#437](https://github.com/glennib/stakk/pull/437))
+- *(deps)* update rust crate octocrab to v0.55.5 ([#435](https://github.com/glennib/stakk/pull/435))
+- *(deps)* update rust crate jiff to v1.1.1 ([#433](https://github.com/glennib/stakk/pull/433))
+- *(deps)* update rust crate serde to v1.0.230 ([#432](https://github.com/glennib/stakk/pull/432))
+- *(deps)* update dependency rumdl to v0.4.1 ([#431](https://github.com/glennib/stakk/pull/431))
+
 ## [3.0.12](https://github.com/glennib/stakk/compare/v3.0.11...v3.0.12) - 2026-12-08
 
 ### Other

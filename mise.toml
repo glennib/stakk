@@ -1,19 +1,19 @@
 [tools]
-uv = "0.13.13"
+uv = "0.13.17"
 # No Windows build. Only `record-demo` uses it, which needs tmux anyway.
 "github:asciinema/asciinema" = { version = "3.2.1", os = ["unix"] }
 "github:asciinema/agg" = "1.9.0"
-cargo-binstall = "1.29.0"
+cargo-binstall = "1.30.0"
 "cargo:cargo-dist" = "0.34.0"
 "cargo:cargo-edit" = "0.13.14"
-"cargo:cargo-nextest" = "0.9.152"
+"cargo:cargo-nextest" = "0.9.154"
 "cargo:release-plz" = "0.5.0"
 # From the GitHub releases rather than the default aqua registry entry, which
 # lists no linux/arm64 build although the releases carry one.
 "github:mitsuhiko/insta" = "latest"
 # Pinned: `md:check` gates CI, so a new rumdl release must not fail the build
 # out of nowhere.
-rumdl = "0.4.1"
+rumdl = "0.4.2"
 # Pinned exact so Renovate bumps it. CI has no jj otherwise, and the e2e suite
 # drives the real binary; this tests the latest jj, not MIN_SUPPORTED_JJ_VERSION.
 # Held at 0.46.0: the 0.47.0 Linux release binary (static musl) fails every
@@ -61,15 +61,15 @@ run = "cargo build --release"
 description = "Check that the project compiles"
 run = "cargo build"
 
-# `ring` is the only crypto provider (see `forge::forgejo::transport`). Checked
-# for every target: `aws-lc-sys` builds on Linux CI but needs NASM on Windows,
-# which only the release workflow builds for.
+# aws-lc-rs is the rustls crypto provider (see the comment on `octocrab` in
+# `Cargo.toml`); a second one would be linked into the binary and never used.
+# Checked for every target, since a feature can be target-specific.
 [tasks."deps:check"]
 description = "Check that no second crypto/TLS provider is in the dependency tree"
 run = """
 set -e
 tree=$(cargo tree --locked --target all --edges normal,build --prefix none --format '{p}')
-banned=$(printf '%s\n' "$tree" | grep -E '^(aws-lc-rs|aws-lc-sys|openssl-sys) ' | sort -u || true)
+banned=$(printf '%s\n' "$tree" | grep -E '^(ring|openssl-sys) ' | sort -u || true)
 if [ -n "$banned" ]; then
   printf 'error: banned crates in the dependency tree:\n%s\n' "$banned" >&2
   echo "see what pulls them in with: cargo tree --target all -e features -i <crate>" >&2
