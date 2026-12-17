@@ -37,12 +37,16 @@ impl JjRunner for RealJjRunner {
 
 /// Render the full jj invocation (including the always-passed `--config`
 /// prefix) as a copy-pasteable shell-style string for error messages.
-fn render_command(args: &[&str]) -> String {
+pub(super) fn render_command(args: &[&str]) -> String {
     std::iter::once("jj")
         .chain(["--config", "ui.paginate=never"])
         .chain(args.iter().copied())
         .map(|arg| {
-            if arg.is_empty() || arg.contains(char::is_whitespace) {
+            if arg.is_empty()
+                || !arg
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "_@%+=:,./-".contains(c))
+            {
                 format!("'{}'", arg.replace('\'', r"'\''"))
             } else {
                 arg.to_string()
@@ -71,6 +75,14 @@ mod tests {
         assert_eq!(
             rendered,
             r#"jj --config ui.paginate=never log -T 'json(self) ++ "\n"'"#
+        );
+    }
+
+    #[test]
+    fn render_command_quotes_shell_metacharacters() {
+        assert_eq!(
+            render_command(&["log", "-r", "trunk()..@", "-T", "json(self)", "it's"]),
+            "jj --config ui.paginate=never log -r 'trunk()..@' -T 'json(self)' 'it'\\''s'"
         );
     }
 }
