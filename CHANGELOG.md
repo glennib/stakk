@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.15](https://github.com/glennib/stakk/compare/v3.0.14...v3.0.15) - 2026-12-24
+
+### Other
+
+- *(deps)* update rust crate thiserror to v2.0.24 ([#457](https://github.com/glennib/stakk/pull/457))
+- *(deps)* update rust crate thiserror to v2.0.22 ([#456](https://github.com/glennib/stakk/pull/456))
+- *(deps)* update rust crate tokio to v1.55.0 ([#455](https://github.com/glennib/stakk/pull/455))
+- *(deps)* update dependency cargo-binstall to v1.31.0 ([#454](https://github.com/glennib/stakk/pull/454))
+- *(deps)* update rust crate octocrab to v0.55.6 ([#452](https://github.com/glennib/stakk/pull/452))
+- *(deps)* update dependency uv to v0.14.0 ([#451](https://github.com/glennib/stakk/pull/451))
+- *(deps)* update dependency uv to v0.13.17 ([#448](https://github.com/glennib/stakk/pull/448))
+- *(deps)* update dependency uv to v0.13.16 ([#446](https://github.com/glennib/stakk/pull/446))
+
 ## [3.0.14](https://github.com/glennib/stakk/compare/v3.0.13...v3.0.14) - 2026-12-15
 
 ### Fixed
