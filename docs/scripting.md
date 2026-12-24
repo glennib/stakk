@@ -31,6 +31,14 @@ and what a program may rely on across releases in `stakk docs stability`.
 `stakk submit` with no selection flags means the TUI; without a terminal that is `stakk::not_interactive`, exit `1`.
 That is what an empty selection looks like when a shell substitution expands to nothing.
 
+## Debugging jj parse errors
+
+`stakk::jj::parse_error` includes the jj command that produced the unparseable output,
+with shell-quoted arguments and the template stakk used.
+Run that command in the same repository to inspect the raw output.
+When reporting the error, include the diagnostic, `stakk --version`, `jj --version`, and the failing JSON entry.
+Review the output before sharing it: it can contain private commit descriptions, names, and email addresses.
+
 ## A worked example
 
 Submits the most recently modified stack, keeping its bookmarks and auto-naming an unbookmarked tip.
