@@ -112,8 +112,8 @@ stacks[]
 
 Four traps:
 
-- **`short_change_id` is jj's *shortest* unique prefix**, often one or two characters
-  (`q`, `vv`), and valid only against the repository as it is right now.
+- **`short_change_id` is jj's *shortest* unique prefix**, often one or two characters (`q`, `vv`),
+  and valid only against the repository as it is right now.
   Pass it back to stakk as-is; never prefix-match it against ids from `jj log`, commit messages or the user.
   Match and store `change_id`.
 - **`stacks[]` has no stable order**, and a stack has no name.

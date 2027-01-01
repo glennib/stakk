@@ -8,8 +8,8 @@ Precedence, highest first:
 
 1. **CLI flags** — `--remote`, `--pr-mode`, …
 2. **Environment variables** — `STAKK_REMOTE`, `STAKK_PR_MODE`, …
-3. **Repository config** — `stakk.toml`, found by walking up from the current directory to the jj workspace root
-   (the directory containing `.jj/`).
+3. **Repository config** — `stakk.toml`,
+   found by walking up from the current directory to the jj workspace root (the directory containing `.jj/`).
    `--config <path>` or `STAKK_CONFIG` replaces it, which is also how to share one file across repos.
 4. **User config** — `~/.config/stakk/config.toml` (Linux), `~/Library/Application Support/stakk/config.toml` (macOS),
    `%APPDATA%\stakk\config\config.toml` (Windows)
@@ -24,8 +24,8 @@ All fields are optional; unknown fields are a parse error.
 A `stakk.toml` is usually committed, so cloning a repository hands you its configuration with no trust step.
 Two keys act:
 
-- **`bookmark_command`** runs through `sh -c`
-  (`cmd /C` on Windows) during selection — before any GitHub call, under `--dry-run`, and with no valid token.
+- **`bookmark_command`** runs through `sh -c` (`cmd /C` on Windows) during selection — before any GitHub call,
+  under `--dry-run`, and with no valid token.
 - **`template_path`** reads any path, inside the repo or not, and renders it into a pull request.
 
 The rest only set preferences: closed value sets, revsets passed to `jj` as arguments, a remote that has to exist.
@@ -125,8 +125,8 @@ inherit = true
    Three unauthenticated `GET`s go out at once, no redirects followed, five seconds at most:
    `https://<host>/api/v3/meta` is GitHub when the response carries an `X-GitHub-Request-Id` header,
    whatever its status; `<scheme>://<host>/api/v1/version` is Forgejo
-   (or Gitea)
-   on a `200` JSON body with a `version` string, or on the `403` a sign-in-only instance answers every API call with;
+   (or Gitea) on a `200` JSON body with a `version` string,
+   or on the `403` a sign-in-only instance answers every API call with;
    `<scheme>://<host>/api/v4/version` is GitLab when the response carries `X-Gitlab-Meta`, and is refused by name.
    One supported answer decides, and stakk prints the `hosts` entry that skips the probe next time.
    No answer, or two, is an error — `stakk::detect::unknown_forge`, `stakk::detect::ambiguous_forge` —

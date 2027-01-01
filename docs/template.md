@@ -28,8 +28,7 @@ Neither reads or compiles a custom `--template-path`.
 The auto modes defer to `--native-stacks`: when the server-side stack was registered on this run,
 GitHub's own rendering replaces stakk's text, so they behave like `none`; otherwise like `comment`/`body`.
 Retirement needs a *definitive* native stack.
-If registration failed for a reason that says nothing about availability
-(a network error, say),
+If registration failed for a reason that says nothing about availability (a network error, say),
 the auto modes still write — a redundant overview self-heals on the next successful run, a skipped one goes stale.
 While `--native-stacks` is `ignore` (its default) or `none`, the auto modes are exactly `comment` and `body`,
 which is why `auto-comment` is the default:
@@ -47,15 +46,14 @@ Stack comments are rendered with [minijinja](https://github.com/mitsuhiko/miniji
 (`template_path`, `STAKK_TEMPLATE_PATH`) replaces the built-in template.
 
 The context holds `stack`, `stack_size`, `default_branch`, `current_bookmark` and `stakk_url`.
-`stack` is ordered **trunk-first** (`position` 1 nearest the trunk); the default template reverses it
-(`stack | reverse`) so the result reads leaf-at-top like `stakk graph` and the TUI.
+`stack` is ordered **trunk-first** (`position` 1 nearest the trunk);
+the default template reverses it (`stack | reverse`) so the result reads leaf-at-top like `stakk graph` and the TUI.
 Each entry carries `bookmark_name`, `pr_url`, `pr_number`, `title`, `base`, `is_draft`, `position`,
 `is_current` and `is_leaf`.
 `stakk submit --help` prints the same list with a worked example.
-The context is stable surface — names are only added, never renamed or removed, short of a major release
-(`stakk docs stability`);
-the built-in template's text is not, and neither is the template language,
-which follows the minijinja version stakk is built with.
+The context is stable surface — names are only added, never renamed or removed,
+short of a major release (`stakk docs stability`); the built-in template's text is not,
+and neither is the template language, which follows the minijinja version stakk is built with.
 
 `title` is the *commit-derived* title,
 which can differ from the PR's live title when `--sync-pr-content` excludes titles.
@@ -63,14 +61,13 @@ That is why the default template shows the bare `pr_url` and no text of its own:
 GitHub renders the link as a reference carrying the PR's live title and merge state,
 so the comment cannot contradict the PR page.
 
-Added outside the template, not overridable: the metadata line
-(`<!--- STAKK_STACK: ... --->`),
+Added outside the template, not overridable: the metadata line (`<!--- STAKK_STACK: ... --->`),
 by which stakk finds its own comment, and the placement preamble (a warning line and the repo URL).
 
 ### Rendering constraints
 
-GitHub renders comments in a proportional font: no `│` gutter, no indentation for structure, and no code fence
-(links inside a fence are dead).
+GitHub renders comments in a proportional font: no `│` gutter, no indentation for structure,
+and no code fence (links inside a fence are dead).
 
 **Each row must be a Markdown list item.**
 GitHub expands a bare PR link into a reference with the PR's live title and merge state only inside a list item.

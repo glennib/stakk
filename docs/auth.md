@@ -16,8 +16,8 @@ The token covers only the API calls that create, update and comment on pull requ
 The remote URL decides the host, and the host decides the forge: `github.com` is GitHub, `codeberg.org` is Forgejo,
 and any other host is looked up in the host table — `--host HOST=FORGE`, `STAKK_HOSTS`, `hosts` in `stakk.toml`,
 or the GitHub CLI's `GH_HOST` as a GitHub entry (order and details: `stakk docs config`).
-Any other host is probed once, unauthenticated, and recognised by how its API answers
-(`stakk docs config`); `--forge` overrides all of that for one run.
+Any other host is probed once, unauthenticated, and recognised by how its API answers (`stakk docs config`);
+`--forge` overrides all of that for one run.
 A rule only says what a host runs and never changes the URL,
 so a repo with both a github.com remote and an Enterprise remote works, each against its own host.
 

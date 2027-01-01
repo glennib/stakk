@@ -71,8 +71,8 @@ In both projections:
 - `is_boundary` — the newest commit of its segment
 - `is_leaf` — the tip of its stack
 
-`--format=json-full` adds `commit_id`, `description` (the full message, `title` line included), `author`
-(`name`, `email`, `timestamp`) and `files[]`.
+`--format=json-full` adds `commit_id`, `description`
+(the full message, `title` line included), `author` (`name`, `email`, `timestamp`) and `files[]`.
 They are *absent* from sparse, not null.
 Stack order follows `committer_timestamp`, not `author.timestamp`, because a rebase updates the former.
 

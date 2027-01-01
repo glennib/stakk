@@ -64,12 +64,12 @@ In the TUI each commit cycles through `[x]` existing bookmark, `[~]` name derive
 
 ## GitHub native stacks
 
-`--native-stacks` registers the submitted stack with GitHub's native stacked pull requests
-(public preview), so GitHub draws the stack on every PR and retargets the remaining PRs as the stack merges bottom-up.
+`--native-stacks` registers the submitted stack with GitHub's native stacked pull requests (public preview),
+so GitHub draws the stack on every PR and retargets the remaining PRs as the stack merges bottom-up.
 Modes: `on` (fail where the feature is unavailable), `auto`
 (register where available, skip where not — GitHub Enterprise Server, for example),
-`none` (register nothing and dissolve the server-side stacks stakk's PRs are in), and `ignore`
-(never touch the stack API).
+`none` (register nothing and dissolve the server-side stacks stakk's PRs are in),
+and `ignore` (never touch the stack API).
 The default is `ignore` while the feature is a public preview and may become `auto` in a minor release
 once it leaves it — the one default the [stability contract](docs/stability.md) exempts.
 
@@ -135,11 +135,9 @@ Setup and troubleshooting: [docs/auth.md](docs/auth.md) or `stakk docs auth`.
 
 ## Non-interactive selection
 
-`--keep`, `--new`, `--new-auto` and `--new-command`
-(`-k`, `-n`, `-a`, `-c`)
-replace the TUI with an explicit selection: every PR boundary is named on the command line,
-all marks lie on one trunk-to-tip path, unmarked commits fold into the PR above them,
-and anything above the topmost mark is not submitted.
+`--keep`, `--new`, `--new-auto` and `--new-command` (`-k`, `-n`, `-a`, `-c`) replace the TUI with an explicit selection:
+every PR boundary is named on the command line, all marks lie on one trunk-to-tip path,
+unmarked commits fold into the PR above them, and anything above the topmost mark is not submitted.
 `rev` is any jj revset naming one commit: `@-`, a bookmark, or a change id from `stakk graph --format=json`.
 
 Rules and diagnostic codes, written for coding agents: [docs/agents.md](docs/agents.md) or `stakk docs agents`
@@ -152,8 +150,8 @@ The JSON schema: [docs/graph.md](docs/graph.md) or `stakk docs graph`.
 The title is the first line of the change description, the body is the rest;
 multi-commit segments join their descriptions with `---`.
 Hard-wrapped prose is reflowed into paragraphs; Markdown structure passes through verbatim.
-Both are written only on PR creation, so edits on GitHub survive — `--sync-pr-content`
-(`title`, `body`, `all`) opts into updating them.
+Both are written only on PR creation, so edits on GitHub survive —
+`--sync-pr-content` (`title`, `body`, `all`) opts into updating them.
 `--trailers strip` drops the trailing `Key: value` block (`Signed-off-by`, `Refs`, …).
 
 ## Custom bookmark names

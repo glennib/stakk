@@ -45,8 +45,7 @@ Breaking changes deferred to the next major are marked `NEXT-MAJOR:` where they 
   so without it `include_str!`ed payload — the default stack-comment template, `docs/` — ships with CRLF
   (v3.0.4's Windows binary posted stack comments with `\r\n` line endings).
 - **`mise install` works on every release target.**
-  A tool with no build for some platform carries an `os` list in `mise.toml`
-  (asciinema: `unix`),
+  A tool with no build for some platform carries an `os` list in `mise.toml` (asciinema: `unix`),
   and a tool whose default registry entry is missing a platform its releases cover uses the `github:` backend instead
   (`github:mitsuhiko/insta`).
   Check a new or bumped tool with `mise lock --platform linux-x64,linux-arm64,macos-x64,macos-arm64,windows-x64` in a
@@ -163,8 +162,8 @@ Tests should run without a live jj repo or GitHub access.
 
 ### 7. No jj-stack compatibility
 
-stakk uses its own comment metadata format
-(`STAKK_STACK` prefix), its own serde field naming (snake_case), and its own comment footer.
+stakk uses its own comment metadata format (`STAKK_STACK` prefix), its own serde field naming (snake_case),
+and its own comment footer.
 
 ### 8. CLI args, env vars, and config travel together
 
@@ -176,10 +175,8 @@ When adding, renaming, or changing the default of one, update all of them in the
 
 2. **`src/config/mod.rs`** — add `Option<T>` field on `Config`, default to `None`, and merge in `Config::merge`.
 
-3. **`src/cli/mod.rs`** — wire it into `apply_submit_defaults`
-   (or `apply_revset_defaults`)
-   via `set_default(...)`, and add tests mirroring the `sync_pr_content_*` set: `default`, `config_*`,
-   `cli_overrides_config`.
+3. **`src/cli/mod.rs`** — wire it into `apply_submit_defaults` (or `apply_revset_defaults`) via `set_default(...)`,
+   and add tests mirroring the `sync_pr_content_*` set: `default`, `config_*`, `cli_overrides_config`.
    Extend `toml_deserialize_full`.
    A `global = true` arg on `Cli` (like `--config`, `--forge` and `--host`) is defined on the *root* command only,
    so its default goes through `apply_global_defaults`, not `apply_submit_defaults` —
@@ -288,8 +285,8 @@ There is intentionally no `git/` module.
 
 - **Always run `mise run md` (`rumdl fmt .`) after modifying any Markdown file**, then re-read what it changed —
   it rewrites line breaks.
-- [`.rumdl.toml`](.rumdl.toml) is the authority on settings and scope: 120-column lines, semantic line breaks
-  (one clause per line), and an `exclude` list.
+- [`.rumdl.toml`](.rumdl.toml) is the authority on settings and scope: 120-column lines,
+  semantic line breaks (one clause per line), and an `exclude` list.
 - Nothing under `src/` is formatted.
   Markdown there is payload, not prose — `forge/default_comment.md.jinja` and Markdown test fixtures —
   and reflowing it would change what stakk writes to GitHub or what the tests assert.
@@ -339,8 +336,8 @@ Two-screen inline viewport TUI for choosing a branch path and assigning bookmark
    Every row permanently carries its change id
    (jj-log style: shortest unique prefix bright magenta, the rest of the id dimmed, 8 characters total),
    its bookmark names and `"description"`; navigation only re-colors the selected trunk→leaf path.
-   Glyphs: `●` selected path (cyan; the leaf is bold with a trailing `◀`), `○` other commits
-   (dark gray), `◆` trunk, `⋯ n commits` collapsed runs.
+   Glyphs: `●` selected path (cyan; the leaf is bold with a trailing `◀`), `○` other commits (dark gray), `◆` trunk,
+   `⋯ n commits` collapsed runs.
    Sibling subtrees are ordered newest-first by committer timestamp
    (jiff-parsed, offset-aware; tiebreak on the subtree root's change_id), so leaf 1 is the most recent stack.
    Runs of consecutive unselected commits that carry no bookmark and are neither leaves
@@ -388,9 +385,8 @@ A row is **locked** when `is_immutable && existing_bookmarks.is_empty()` (`Bookm
 its commit is jj-immutable and carries no bookmark known to the graph,
 so a bookmark created there would be filtered out by the default bookmarks revset
 (`~ immutable()`) on every subsequent run — stakk would create a PR it can never see or manage again.
-Locked rows are permanently `[ ]` Unchecked
-(dark gray)
-and render a hint — `(immutable — bookmark <names> excluded by --bookmarks-revset)`
+Locked rows are permanently `[ ]` Unchecked (dark gray) and render a hint —
+`(immutable — bookmark <names> excluded by --bookmarks-revset)`
 when the commit carries filtered-out bookmarks (`excluded_bookmarks`), else `(immutable)`.
 All mutating keys (Space, `b`, `r`, `R`, `i`) no-op; the row stays focusable so the hint is discoverable,
 and the help line shows `immutable — locked` instead of the cycle keys.
@@ -442,8 +438,7 @@ The event loop polls at 80ms while commands are in-flight to animate the spinner
 
 ## Demo recording (scripts/record-demo.py)
 
-`mise run record-demo` regenerates the README's `media/stakk.gif`
-(and `media/stakk.asciinema`):
+`mise run record-demo` regenerates the README's `media/stakk.gif` (and `media/stakk.asciinema`):
 it resets the playground repo (closes PRs, deletes branches, reseeds a demo graph),
 records a scripted TUI session via asciinema-in-tmux, and converts with agg.
 
@@ -559,9 +554,8 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   (`STAKK_FORGE`, `forge` in `stakk.toml`);
   then the built-in hosts — `GITHUB_COM`, `CODEBERG_ORG`,
   and `bitbucket.org`/`gitlab.com` as recognised-but-unsupported — which no rule can override,
-  so a typo in `hosts` cannot re-label github.com; then the host table `HostRules`, layered lowest-first from `GH_HOST`
-  (an implicit GitHub entry),
-  `hosts` in the config file, and `--host`/`STAKK_HOSTS`
+  so a typo in `hosts` cannot re-label github.com; then the host table `HostRules`,
+  layered lowest-first from `GH_HOST` (an implicit GitHub entry), `hosts` in the config file, and `--host`/`STAKK_HOSTS`
   (`HostRules::layered`, built once in `run()`; later layers and later entries win per host, keys are lowercased).
   A host none of that names is `Classification::Unknown`,
   and `submit_bookmark` then runs `detect::probe` through `ReqwestTransport::probing()`
@@ -576,8 +570,8 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   One supported positive decides, two are `Ambiguous`, none is `Unknown`,
   each carrying a `ProbeReport` the error prints; a transport failure is a negative with its message as the summary.
   After a successful probe the hint naming the `hosts` entry is printed with `pb.suspend(|| eprintln!(..))`,
-  not `pb.println`: indicatif drops `println` output while the draw target is hidden
-  (stderr not a TTY), which is exactly when a scripted run would want it.
+  not `pb.println`: indicatif drops `println` output while the draw target is hidden (stderr not a TTY),
+  which is exactly when a scripted run would want it.
   `graph` never probes.
   The URL is the source of truth for the host — a rule only says what a host runs,
   so a repo with both a github.com and an Enterprise remote still works.
@@ -612,8 +606,8 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
 - aws-lc-rs is the one rustls crypto provider, for octocrab (`rustls-aws-lc-rs`) and reqwest (`rustls`) alike.
   Nothing installs a process-level `CryptoProvider`:
   each crate uses an installed default if there is one and otherwise the provider its own features name.
-  A second provider would therefore be linked and never used, so `mise run deps:check`
-  (part of `ci`) fails if `ring` or `openssl-sys` enters the tree for any target.
+  A second provider would therefore be linked and never used,
+  so `mise run deps:check` (part of `ci`) fails if `ring` or `openssl-sys` enters the tree for any target.
   The ring provider is not an alternative:
   rustls 0.23.48 deprecated `rustls::crypto::ring::default_provider()` because ring has no post-quantum key exchange.
   The `octocrab` dependency is built with `default-features = false` to leave out its `jwt*` features
@@ -701,8 +695,7 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   The GitHub forge maps a 422 on the base update whose `errors` say "part of a stack" to `BaseLockedByStack`
   (`map_base_update_error`), so `submit/` classifies on a variant rather than on GitHub's wording.
 
-- A 404 from the stacks API is route-dependent
-  (`NotFound` in `stacks.rs`):
+- A 404 from the stacks API is route-dependent (`NotFound` in `stacks.rs`):
   on the collection routes it means the feature is not offered (`StacksUnavailable`),
   on `/stacks/{n}/add` it means the stack vanished since the lookup
   (`StackConflict`, converged by rebuilding),
@@ -738,22 +731,21 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   `find_stack_comment` locates stakk's comment with a substring test for `COMMENT_DATA_PREFIX`,
   and the comment is then regenerated from freshly computed state rather than diffed against what it said before —
   so `StackCommentData` derives `Serialize` only.
-  The payload is kept because comments already on GitHub carry it, which is what a future reader
-  (detecting merged PRs, say)
-  would need and cannot retrofit; writing that reader means deriving `Deserialize` again and parsing the line,
-  not changing the format.
+  The payload is kept because comments already on GitHub carry it,
+  which is what a future reader (detecting merged PRs, say) would need and cannot retrofit;
+  writing that reader means deriving `Deserialize` again and parsing the line, not changing the format.
 
 - `format_stack_comment` returns `Result` because user templates can fail.
 
-- `StackCommentContext.stack` is ordered trunk-first
-  (`position` is 1 nearest the trunk);
-  the default template reverses it in jinja
-  (`stack | reverse`) so the rendered graph reads leaf-at-top like `stakk graph` and the TUI.
+- `StackCommentContext.stack` is ordered trunk-first (`position` is 1 nearest the trunk);
+  the default template reverses it in jinja (`stack | reverse`)
+  so the rendered graph reads leaf-at-top like `stakk graph` and the TUI.
   Reversing in Rust instead would silently flip iteration for every user template —
   keep the order change in the template.
 
-- The default template renders each stack entry as a **Markdown list item holding nothing but the bare PR URL**
-  (`- <url>`), plus `👈 **this PR**` on the current one, and a final `` - `<default_branch>` `` row for the trunk.
+- The default template renders each stack entry
+  as a **Markdown list item holding nothing but the bare PR URL** (`- <url>`), plus `👈 **this PR**` on the current one,
+  and a final `` - `<default_branch>` `` row for the trunk.
   **The list is load-bearing, not styling.**
   GitHub's comment JS upgrades a bare PR link into a reference carrying the PR's live title and merge state *only*
   when the link sits inside a list item.
@@ -763,10 +755,8 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   So a template that lays entries out with `<br>` line breaks instead of a list silently downgrades every entry.
   Verified empirically on a real comment; `gh api /markdown` *cannot* show it,
   because the server returns the same `js-issue-link` anchor either way and the upgrade happens in the page.
-  Two other dead ends found the same way: inline `style`
-  (`list-style: none`)
-  is stripped by GitHub's sanitizer, so the bullet cannot be hidden,
-  and an explicit `<a href>` keeps the hovercard but loses the title expansion.
+  Two other dead ends found the same way: inline `style` (`list-style: none`) is stripped by GitHub's sanitizer,
+  so the bullet cannot be hidden, and an explicit `<a href>` keeps the hovercard but loses the title expansion.
   The comment therefore carries no `●`/`○`/`◆` glyphs, unlike `graph/layout.rs` and the TUI:
   GitHub's own bullet is the node marker, since a glyph next to a bullet reads as two markers.
   Only the leaf-first *ordering* is shared with `stakk graph`.
@@ -784,17 +774,15 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   Migration between placement modes is automatic.
 
 - `StackPlacement` (6 CLI modes) resolves to `EffectivePlacement`
-  (4 behaviors)
-  in `resolve_placement(placement, native_state)`: `comment` → `Comment`, `body` → `Body`, `none` → `Cleanup`,
-  `ignore` → `Ignore`, and `auto-comment`/`auto-body` → `Cleanup` on a definitive native stack,
+  (4 behaviors) in `resolve_placement(placement, native_state)`: `comment` → `Comment`, `body` → `Body`,
+  `none` → `Cleanup`, `ignore` → `Ignore`, and `auto-comment`/`auto-body` → `Cleanup` on a definitive native stack,
   `Comment`/`Body` otherwise (including on an unknown native state — see the native-stacks gotcha above).
   Keep the two enums distinct — `Cleanup` is also reached by single-bookmark submissions,
   which have no CLI mode of their own.
 
 - `--stack-placement none` writes no stack info and instead runs `cleanup_stack_artifacts` on every PR,
   deleting the stack comment and stripping the body fence.
-  Single-bookmark submissions take the same cleanup path
-  (one PR is not a stack),
+  Single-bookmark submissions take the same cleanup path (one PR is not a stack),
   so the two share one branch that runs *before* the template and context setup that only `comment`/`body` need.
   PRs created in the same run are skipped — they cannot yet carry a stack comment.
   In `none` mode the custom `--template-path` is never read or compiled,
@@ -808,9 +796,7 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
 
 - ratatui inline viewport: `enable_raw_mode()` before, `disable_raw_mode()` after.
 
-- The inline viewport is sized per screen
-  (graph vs bookmark rows).
-  ratatui cannot resize an inline viewport in place,
+- The inline viewport is sized per screen (graph vs bookmark rows). ratatui cannot resize an inline viewport in place,
   so screen transitions erase the viewport and recreate the `Terminal` anchored at the same top row
   (`replace_viewport` in `select/app.rs`).
   On exit the viewport is collapsed (cursor to viewport top, erase down)
@@ -825,8 +811,8 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   as a `ParseError` instead of silently parsing `immutable: false`.
 
 - `SegmentCommit::local_bookmark_names` carries the *unfiltered* local bookmark names from jj log —
-  unlike `BookmarkSegment::bookmark_names`, it includes bookmarks the bookmarks revset excluded
-  (e.g. on immutable commits).
+  unlike `BookmarkSegment::bookmark_names`,
+  it includes bookmarks the bookmarks revset excluded (e.g. on immutable commits).
   Feeds `excluded_bookmarks` in the graph layout, which labels locked TUI rows.
 
 - One phase-1 constructor: every submission — the TUI and the explicit flags via `select::explicit` alike —
@@ -849,8 +835,8 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   An off-graph commit is `rev_not_on_stack`,
   whose help points at `@-` because the default heads revset excludes the empty `@` the usual jj workflow leaves on top.
   `--new REV=NAME` splits at the first `=` outside parentheses and quotes (`split_rev_name`),
-  so keyword arguments like `remote_bookmarks(main, remote=origin)` stay in the REV. Colinearity is validated by
-  intersecting per-mark containing-stack sets; the topmost mark is the tip.
+  so keyword arguments like `remote_bookmarks(main, remote=origin)` stay in the REV.
+  Colinearity is validated by intersecting per-mark containing-stack sets; the topmost mark is the tip.
   `resolve_bookmarks_explicitly` requires at least one mark —
   an empty `SelectionSpec` means the TUI and `main.rs` routes it there,
   so the intersection `reduce` `expect`s a non-empty mark list.
@@ -866,8 +852,8 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   (`commit_id`, `description`, `author`, `files`)
   are `Option`s on the single `CommitReport` with `skip_serializing_if = "Option::is_none"`,
   so they are *omitted* rather than nulled and there is no second serializer path to drift.
-  `sparse_is_a_strict_subset_of_full` pins values, `sparse_omits_full_only_fields` pins the field set on every commit
-  (omitted, never nulled),
+  `sparse_is_a_strict_subset_of_full` pins values,
+  `sparse_omits_full_only_fields` pins the field set on every commit (omitted, never nulled),
   and `sparse_field_order_matches_full` pins the emitted order per commit object — the last one reads the rendered text,
   because a parsed `serde_json::Value` sorts its keys,
   and it scans each commit object separately
@@ -881,18 +867,16 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   (`parsed_remote`, shared with the pretty `Remote:` line),
   so every `<host>/<owner>/<repo>` URL is reported whichever forge it is on;
   the document has no `forge` field because the graph never selects one — that is `stakk submit`'s decision.
-  `committer_timestamp` is in *both* projections on purpose: stack order is derived from the committer timestamp
-  (`group_segments_into_stacks`), not the author one, so without it in sparse a consumer cannot reproduce or override
-  the order it is being handed.
+  `committer_timestamp` is in *both* projections on purpose:
+  stack order is derived from the committer timestamp (`group_segments_into_stacks`), not the author one,
+  so without it in sparse a consumer cannot reproduce or override the order it is being handed.
 
 - Each segment reports `bookmarks: [{name}]` — objects, not bare names,
   so a per-bookmark field can be added later without renaming the list.
   The document carries no push state: `stakk graph` takes no `--remote`, so it could only say "on *some* remote",
   and what a push would do is `stakk submit --dry-run`'s answer.
 
-- `excluded_bookmarks` (names) and `excluded_heads`
-  (change ids)
-  are separate lists because a single counter
+- `excluded_bookmarks` (names) and `excluded_heads` (change ids) are separate lists because a single counter
   once conflated bookmarks excluded by merge taint with unbookmarked *heads* excluded the same way.
   A head has no bookmark to name it, so it is reported by `change_id` and `short_change_id`,
   which is what `jj log -r` and the selection flags take.
@@ -908,8 +892,8 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   (`stakk::selection::name_exists` / `SelectionError::NameExists`)
   and skip TF-IDF/generated/custom states that would produce one.
   Kept bookmarks are exempt — reusing them is the point.
-  The names-only template is parsed by `parse_bookmark_names`, not `parse_bookmarks`, which drops conflicted bookmarks
-  (`target: null`) whose names are still taken.
+  The names-only template is parsed by `parse_bookmark_names`, not `parse_bookmarks`,
+  which drops conflicted bookmarks (`target: null`) whose names are still taken.
   Deleted-but-tracked bookmarks are included for the same reason: `jj bookmark create` rejects them too.
   Untracked remote-only bookmarks (`foo@origin`, no local `foo`) do *not* block creation,
   so the query deliberately omits `--all-remotes`.
@@ -929,17 +913,17 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   The rule keys on "created and unpushed", not on which step failed —
   a PR-creation failure on the first bookmark still deletes the unpushed one above it.
   Undescribed commits are additionally caught in the analyze phase (`stakk::submit::undescribed_commits`),
-  since stakk needs the description for the PR title anyway; jj's other push refusals
-  (conflicts, a placeholder author)
-  are deliberately *not* pre-checked —
+  since stakk needs the description for the PR title anyway;
+  jj's other push refusals (conflicts, a placeholder author) are deliberately *not* pre-checked —
   the rollback covers them and the reworded `push_failed` help points at jj's own message.
   Accepted limitation: nothing checks a new bookmark's name against the bookmarks revset (only against existing names).
   Under a custom `--bookmarks-revset` that excludes the new name,
   the submission succeeds but subsequent runs will not see or manage that bookmark's PR.
 
 - Stack reorder safety: bookmarks must be pushed one-at-a-time with immediate base/PR updates.
-  If all bookmarks are pushed before bases are updated, a PR whose head moved down the stack will have an empty diff
-  (head is ancestor of stale base), triggering GitHub auto-close.
+  If all bookmarks are pushed before bases are updated,
+  a PR whose head moved down the stack will have an empty diff (head is ancestor of stale base),
+  triggering GitHub auto-close.
 
 ## Key Decisions
 
@@ -954,8 +938,9 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   disabling stack info retires the existing artifacts rather than leaving them stale,
   so the feature can be turned off cleanly.
   Deletion is not previewed by `--dry-run`, which returns before the execute phase.
-- **`ignore` exists because `none` deletes** — turning stack info off and leaving other tooling's
-  (or your own) comments and body fences alone are two different wishes.
+- **`ignore` exists because `none` deletes** —
+  turning stack info off and leaving other tooling's (or your own) comments
+  and body fences alone are two different wishes.
   `none` serves the first, `ignore` the second; neither is a safe default for the other.
 - **`--native-stacks` is orthogonal to `--stack-placement`** —
   registering the server-side stack and placing stakk's stack-info text are separate decisions
@@ -964,8 +949,7 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   The `auto-comment`/`auto-body` placements resolve the redundancy per run instead of forbidding it,
   and an explicit `comment`/`body` choice is never overridden.
   `stack_placement` already defaults to `auto-comment` —
-  extensionally identical to `comment` while `native_stacks` is `ignore`
-  (its default),
+  extensionally identical to `comment` while `native_stacks` is `ignore` (its default),
   so the flip is not a behavior change and not a semver break —
   and the intended GA change is a single default flip of `native_stacks` to `auto`: native rendering where enabled,
   stack comments everywhere else, never both.
@@ -990,14 +974,13 @@ If you change any of the following, update `scripts/record-demo.py` in the same 
   Stacks holding no retargeted PR are left for the reconcile to judge.
   `ignore` skips the dissolve, so there a restructured native stack fails with `base_update_failed`.
   The mock forge refuses base updates on members of an undissolved stack, which is what pins the ordering.
-  GitHub takes over *merge-time* sequencing
-  (retarget + cascade rebase);
-  stakk keeps *submit-time* sequencing, since auto-retargeting fires on merge, not on force-push.
+  GitHub takes over *merge-time* sequencing (retarget + cascade rebase); stakk keeps *submit-time* sequencing,
+  since auto-retargeting fires on merge, not on force-push.
 - **Reconcile before placement, no probe** —
   the native reconcile step precedes the text-placement step
   so the auto placements resolve on what actually happened on the server rather than on a prediction;
-  the probe endpoint's 404 semantics were never observable on github.com
-  (the preview rolled out everywhere), and the reconcile's first call answers the same question for free.
+  the probe endpoint's 404 semantics were never observable on github.com (the preview rolled out everywhere),
+  and the reconcile's first call answers the same question for free.
 - **Single-PR submissions skip the stack registration** — one PR is not a stack, mirroring the stack comment rule;
   a stale server-side stack containing that PR is left alone.
   Exception: the `none` retirement runs for single-PR submissions too —
