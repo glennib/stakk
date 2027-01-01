@@ -1,4 +1,6 @@
 use miette::Diagnostic;
+use miette::MietteHandler;
+use miette::MietteHandlerOpts;
 use thiserror::Error;
 
 use crate::auth::AuthError;
@@ -106,8 +108,21 @@ pub enum StakkError {
     Interrupted,
 }
 
+/// The renderer for errors that reach `main`.
+///
+/// Messages embed jj commands for the user to copy. miette's wrapping breaks
+/// them with newlines and `│` gutters, even when stderr is not a terminal, so
+/// folding long lines is left to the terminal.
+pub fn report_handler() -> MietteHandler {
+    MietteHandlerOpts::new().wrap_lines(false).build()
+}
+
 #[cfg(test)]
 mod tests {
+    use std::fmt;
+
+    use miette::ReportHandler;
+
     use super::*;
 
     fn help(err: &StakkError) -> String {
@@ -128,5 +143,35 @@ mod tests {
         assert!(help.contains("<host>/<owner>/<repo>"), "{help}");
         assert!(!help.contains("--host"), "{help}");
         assert!(!help.contains("--forge"), "{help}");
+    }
+
+    struct Rendered(StakkError);
+
+    impl fmt::Debug for Rendered {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            report_handler().debug(&self.0, f)
+        }
+    }
+
+    #[test]
+    fn rendered_parse_error_keeps_the_command_on_one_line() {
+        let command = format!(
+            "jj log -r 'trunk()..@' -T '{}'",
+            "json(self) ++ ".repeat(50)
+        );
+        let error = JjError::ParseError {
+            context: "log entry".to_string(),
+            command: command.clone(),
+            source: serde_json::from_str::<String>("null").unwrap_err(),
+        };
+
+        let rendered = format!("{:?}", Rendered(error.into()));
+
+        assert!(
+            rendered
+                .lines()
+                .any(|line| line.ends_with(&format!("command: {command}"))),
+            "command was split:\n{rendered}"
+        );
     }
 }

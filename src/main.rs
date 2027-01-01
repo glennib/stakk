@@ -54,6 +54,9 @@ pub const CODEBERG_ORG: &str = "codeberg.org";
 
 #[tokio::main]
 async fn main() {
+    miette::set_hook(Box::new(|_| Box::new(error::report_handler())))
+        .expect("nothing else installs a miette hook");
+
     if let Err(e) = run().await {
         if matches!(e, Interrupted) {
             std::process::exit(130);
