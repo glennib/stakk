@@ -2718,7 +2718,7 @@ dependencies = [
 
 [[package]]
 name = "stakk"
-version = "3.0.14"
+version = "3.0.15"
 dependencies = [
  "base64 0.23.1",
  "clap",
