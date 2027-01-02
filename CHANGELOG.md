@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.16](https://github.com/glennib/stakk/compare/v3.0.15...v3.0.16) - 2027-01-02
+
+### Other
+
+- *(deps)* update rust crate thiserror to v2.0.32 ([#471](https://github.com/glennib/stakk/pull/471))
+- upgrade rumdl
+
 ## [3.0.15](https://github.com/glennib/stakk/compare/v3.0.14...v3.0.15) - 2027-01-01
 
 ### Fixed
